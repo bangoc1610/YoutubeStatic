@@ -1,4 +1,41 @@
+import os
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+
+def _is_running_with_streamlit() -> bool:
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+    except Exception:
+        return False
+    return get_script_run_ctx() is not None
+
+
+def _project_python() -> str:
+    project_dir = Path(__file__).resolve().parent
+    venv_python = project_dir / "venv" / "Scripts" / "python.exe"
+    if venv_python.exists():
+        return str(venv_python)
+    return sys.executable
+
+
+def _launch_streamlit_if_direct_run() -> None:
+    if _is_running_with_streamlit():
+        return
+    if os.environ.get("YOUTUBE_ANALYZER_STREAMLIT_BOOTSTRAP") == "1":
+        return
+
+    project_dir = Path(__file__).resolve().parent
+    env = os.environ.copy()
+    env["YOUTUBE_ANALYZER_STREAMLIT_BOOTSTRAP"] = "1"
+    cmd = [_project_python(), "-m", "streamlit", "run", str(project_dir / "app.py")]
+    completed = subprocess.run(cmd, cwd=project_dir, env=env)
+    sys.exit(completed.returncode)
+
+
+_launch_streamlit_if_direct_run()
 
 import streamlit as st
 
