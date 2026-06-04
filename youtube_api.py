@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from googleapiclient.discovery import build
 
 
@@ -79,6 +79,12 @@ class YouTubeClient:
         video_ids = []
         next_page_token = None
 
+        # Ensure date filters are timezone-aware for comparison with API datetimes (UTC)
+        if from_date and from_date.tzinfo is None:
+            from_date = from_date.replace(tzinfo=timezone.utc)
+        if to_date and to_date.tzinfo is None:
+            to_date = to_date.replace(tzinfo=timezone.utc)
+
         while len(video_ids) < max_results:
             params = {
                 "part": "contentDetails,snippet",
@@ -97,7 +103,8 @@ class YouTubeClient:
                 if to_date and pub_dt > to_date:
                     continue
                 if from_date and pub_dt < from_date:
-                    # Playlist is newest-first; stop pagination early
+                    # YouTube uploads playlist is ordered newest-first, so once we
+                    # see a video older than from_date all subsequent ones will be too
                     return self._batch_fetch_details(video_ids)
 
                 video_ids.append(item["contentDetails"]["videoId"])

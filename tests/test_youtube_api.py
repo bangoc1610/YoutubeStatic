@@ -131,3 +131,32 @@ def test_get_videos_returns_video_list(client):
     assert len(raw_videos) == 1
     assert raw_videos[0]["id"] == "dQw4w9WgXcQ"
     assert raw_videos[0]["statistics"]["viewCount"] == "1000000"
+
+
+def test_fetch_videos_follows_pagination(client):
+    yt, svc = client
+    # First page returns one video and a nextPageToken
+    page1 = {
+        "items": [{
+            "snippet": {"publishedAt": "2024-02-01T00:00:00Z"},
+            "contentDetails": {"videoId": "video00000001"},
+        }],
+        "nextPageToken": "token_page2",
+    }
+    # Second page returns one video and no nextPageToken
+    page2 = {
+        "items": [{
+            "snippet": {"publishedAt": "2024-01-01T00:00:00Z"},
+            "contentDetails": {"videoId": "video00000002"},
+        }],
+        "nextPageToken": None,
+    }
+    svc.playlistItems.return_value.list.return_value.execute.side_effect = [page1, page2]
+    svc.videos.return_value.list.return_value.execute.return_value = {
+        "items": [
+            {"id": "video00000001", "snippet": {}, "statistics": {}, "contentDetails": {}},
+            {"id": "video00000002", "snippet": {}, "statistics": {}, "contentDetails": {}},
+        ]
+    }
+    videos = yt._fetch_videos("UUtest", from_date=None, to_date=None, max_results=500)
+    assert len(videos) == 2
