@@ -15,6 +15,7 @@ _NUM_FORMAT = "#,##0"
 
 
 def export_to_excel(channel_info: dict, df: pd.DataFrame) -> bytes:
+    df = _ensure_video_type(df)
     wb = Workbook()
     wb.remove(wb.active)
 
@@ -51,6 +52,7 @@ def _build_sheet2(wb: Workbook, df: pd.DataFrame) -> None:
     headers = [
         "STT",
         "Tiêu đề",
+        "Loại",
         "URL",
         "Ngày đăng",
         "Thời lượng",
@@ -63,6 +65,7 @@ def _build_sheet2(wb: Workbook, df: pd.DataFrame) -> None:
     ]
     data_cols = [
         "title",
+        "video_type",
         "url",
         "published_at",
         "duration",
@@ -111,12 +114,12 @@ def _build_sheet2(wb: Workbook, df: pd.DataFrame) -> None:
 
 def _build_sheet3(wb: Workbook, df: pd.DataFrame) -> None:
     ws = wb.create_sheet("Top Videos")
-    col_widths = [5, 50, 15, 15, 20]
+    col_widths = [5, 50, 18, 15, 15, 20]
 
     def write_section(start_row: int, title: str, section_df: pd.DataFrame) -> int:
         ws.cell(start_row, 1, title).font = Font(bold=True, size=12)
-        section_headers = ["#", "Tiêu đề", "Views", "Likes", "Engagement Rate (%)"]
-        section_cols = ["view_count", "like_count", "engagement_rate"]
+        section_headers = ["#", "Tiêu đề", "Loại", "Views", "Likes", "Engagement Rate (%)"]
+        section_cols = ["video_type", "view_count", "like_count", "engagement_rate"]
 
         for col_idx, header in enumerate(section_headers, start=1):
             cell = ws.cell(start_row + 1, col_idx, header)
@@ -151,6 +154,14 @@ def _top_n(df: pd.DataFrame, column: str, count: int) -> pd.DataFrame:
     if column not in df.columns or df.empty:
         return df.head(0)
     return df.nlargest(count, column)
+
+
+def _ensure_video_type(df: pd.DataFrame) -> pd.DataFrame:
+    if "video_type" in df.columns:
+        return df
+    df = df.copy()
+    df["video_type"] = "Không rõ"
+    return df
 
 
 def _auto_width(ws, col_idx: int) -> int:

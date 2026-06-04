@@ -130,8 +130,14 @@ if analyze_btn:
 if st.session_state.channel_info and st.session_state.df is not None:
     info = st.session_state.channel_info
     df = st.session_state.df
+    if "video_type" not in df.columns:
+        df = df.copy()
+        df["video_type"] = "Không rõ"
 
-    col1, col2, col3, col4 = st.columns(4)
+    short_count = int((df["video_type"] == "Short (ước tính)").sum()) if len(df) > 0 else 0
+    long_count = int((df["video_type"] == "Video dài").sum()) if len(df) > 0 else 0
+
+    col1, col2, col3, col4, col5, col6 = st.columns(6)
     col1.metric("📺 Kênh", info["name"])
     col2.metric("👥 Subscribers", f"{info['subscriber_count']:,}")
     col3.metric("📹 Video tìm thấy", len(df))
@@ -139,27 +145,38 @@ if st.session_state.channel_info and st.session_state.df is not None:
         "👁️ Tổng views (lọc)",
         f"{df['view_count'].sum():,}" if len(df) > 0 else "0",
     )
+    col5.metric("Short", short_count)
+    col6.metric("Video dài", long_count)
 
     if len(df) > 0:
+        type_filter = st.selectbox(
+            "Loại video",
+            options=["Tất cả", "Short (ước tính)", "Video dài"],
+            index=0,
+        )
+        filtered_df = df if type_filter == "Tất cả" else df[df["video_type"] == type_filter]
+
         st.divider()
         st.subheader("📊 Lượt xem theo ngày đăng")
         chart_df = (
-            df.sort_values("published_at")[["published_at", "view_count"]]
+            filtered_df.sort_values("published_at")[["published_at", "view_count"]]
             .set_index("published_at")
         )
         st.line_chart(chart_df)
 
         st.divider()
-        st.subheader(f"🎬 Danh sách video ({len(df)} video)")
+        st.subheader(f"🎬 Danh sách video ({len(filtered_df)} video)")
         st.caption(
             "* Views/tuần và views/tháng là ước tính trung bình kể từ ngày đăng, "
-            "không phải số liệu thực tế từ YouTube Analytics."
+            "không phải số liệu thực tế từ YouTube Analytics. Phân loại Short là ước tính theo thời lượng; "
+            "YouTube còn xét tỉ lệ khung hình."
         )
 
-        display_df = df[
+        display_df = filtered_df[
             [
                 "thumbnail_url",
                 "title",
+                "video_type",
                 "published_at",
                 "duration",
                 "view_count",
@@ -173,6 +190,7 @@ if st.session_state.channel_info and st.session_state.df is not None:
         display_df.columns = [
             "Thumbnail",
             "Tiêu đề",
+            "Loại",
             "Ngày đăng",
             "Thời lượng",
             "Views",
@@ -187,6 +205,7 @@ if st.session_state.channel_info and st.session_state.df is not None:
             use_container_width=True,
             column_config={
                 "Thumbnail": st.column_config.ImageColumn("Thumbnail", width="small"),
+                "Loại": st.column_config.TextColumn("Loại", width="small"),
                 "Views": st.column_config.NumberColumn(format="%d"),
                 "Views/tuần*": st.column_config.NumberColumn(format="%d"),
                 "Views/tháng*": st.column_config.NumberColumn(format="%d"),
@@ -198,7 +217,7 @@ if st.session_state.channel_info and st.session_state.df is not None:
         )
 
         st.divider()
-        excel_bytes = export_to_excel(info, df)
+        excel_bytes = export_to_excel(info, filtered_df)
         safe_name = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in info["name"])
         filename = f"youtube_{safe_name}_{datetime.now().strftime('%Y-%m-%d')}.xlsx"
         st.download_button(
