@@ -65,3 +65,69 @@ def test_resolve_unknown_format_raises(client):
     yt, _ = client
     with pytest.raises(ValueError, match="Cannot parse channel"):
         yt._resolve_channel_id("https://twitter.com/mrbeast")
+
+
+def test_get_channel_data_returns_metadata(client):
+    yt, svc = client
+    svc.channels.return_value.list.return_value.execute.return_value = {
+        "items": [{
+            "id": "UCBcRF18a7Qf58cMelihyAyQ",
+            "snippet": {"title": "Test Channel", "description": "A test channel"},
+            "statistics": {
+                "subscriberCount": "1500000",
+                "videoCount": "200",
+                "viewCount": "500000000",
+            },
+            "contentDetails": {
+                "relatedPlaylists": {"uploads": "UUBcRF18a7Qf58cMelihyAyQ"}
+            },
+        }]
+    }
+    info = yt.get_channel_data("UCBcRF18a7Qf58cMelihyAyQ")
+    assert info["name"] == "Test Channel"
+    assert info["subscriber_count"] == 1500000
+    assert info["uploads_playlist_id"] == "UUBcRF18a7Qf58cMelihyAyQ"
+    assert info["channel_url"] == "https://www.youtube.com/channel/UCBcRF18a7Qf58cMelihyAyQ"
+
+
+def test_get_channel_data_raises_if_not_found(client):
+    yt, svc = client
+    svc.channels.return_value.list.return_value.execute.return_value = {"items": []}
+    with pytest.raises(ValueError, match="Channel not found"):
+        yt.get_channel_data("UCnotexistent123456789012")
+
+
+def test_get_videos_returns_video_list(client):
+    yt, svc = client
+    svc.channels.return_value.list.return_value.execute.return_value = {
+        "items": [{
+            "id": "UCBcRF18a7Qf58cMelihyAyQ",
+            "snippet": {"title": "Test Channel", "description": ""},
+            "statistics": {"subscriberCount": "0", "videoCount": "1", "viewCount": "0"},
+            "contentDetails": {"relatedPlaylists": {"uploads": "UUBcRF18a7Qf58cMelihyAyQ"}},
+        }]
+    }
+    svc.playlistItems.return_value.list.return_value.execute.return_value = {
+        "items": [{
+            "snippet": {"publishedAt": "2024-01-01T00:00:00Z"},
+            "contentDetails": {"videoId": "dQw4w9WgXcQ"},
+        }],
+        "nextPageToken": None,
+    }
+    svc.videos.return_value.list.return_value.execute.return_value = {
+        "items": [{
+            "id": "dQw4w9WgXcQ",
+            "snippet": {
+                "title": "Never Gonna Give You Up",
+                "publishedAt": "2024-01-01T00:00:00Z",
+                "description": "A song",
+                "thumbnails": {"default": {"url": "https://img.youtube.com/vi/dQw4w9WgXcQ/default.jpg"}},
+            },
+            "statistics": {"viewCount": "1000000", "likeCount": "50000", "commentCount": "5000"},
+            "contentDetails": {"duration": "PT3M33S"},
+        }]
+    }
+    _, raw_videos = yt.get_videos("UCBcRF18a7Qf58cMelihyAyQ")
+    assert len(raw_videos) == 1
+    assert raw_videos[0]["id"] == "dQw4w9WgXcQ"
+    assert raw_videos[0]["statistics"]["viewCount"] == "1000000"
